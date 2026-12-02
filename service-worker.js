@@ -1,5 +1,5 @@
 /* مسیر مطالعه — PWA service worker */
-const VERSION = 'masir-study-v1.3.9';
+const VERSION = 'masir-study-v1.4.4';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const scopeUrl = self.registration.scope;
