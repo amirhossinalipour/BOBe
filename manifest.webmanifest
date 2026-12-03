@@ -2,7 +2,7 @@
   "id": "./",
   "name": "مسیر مطالعه",
   "short_name": "مسیر مطالعه",
-  "description": "ثبت زمان مطالعه، برنامه‌ریزی هفتگی و پیگیری پیشرفت در مسیر مطالعه.",
+  "description": "ثبت زمان مطالعه، برنامه‌ریزی و گزارش پیشرفت",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "./",
@@ -12,9 +12,9 @@
     "standalone",
     "minimal-ui"
   ],
-  "background_color": "#0b102b",
+  "orientation": "any",
+  "background_color": "#101633",
   "theme_color": "#101633",
-  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -29,7 +29,7 @@
       "purpose": "any"
     },
     {
-      "src": "./icons/maskable-512.png",
+      "src": "./icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -1,92 +1,97 @@
-/* مسیر مطالعه — PWA service worker */
-const VERSION = 'masir-study-v1.4.4';
-const SHELL_CACHE = `${VERSION}-shell`;
-const RUNTIME_CACHE = `${VERSION}-runtime`;
-const scopeUrl = self.registration.scope;
-const localUrl = (path) => new URL(path, scopeUrl).href;
-const CORE_FILES = [
-  localUrl('./'),
-  localUrl('./index.html'),
-  localUrl('./manifest.webmanifest'),
-  localUrl('./icons/icon-192.png'),
-  localUrl('./icons/icon-512.png'),
-  localUrl('./icons/maskable-512.png'),
-  localUrl('./icons/apple-touch-icon.png')
+/* مسیر مطالعه — static offline app shell. User records remain in browser storage. */
+const VERSION = '2026-12-03-14';
+const APP_CACHE = `masir-motalehe-app-${VERSION}`;
+const FONT_CACHE = 'masir-motalehe-fonts-v1';
+const APP_ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/css/app.css',
+  './assets/js/app.js',
+  './assets/images/study-vignette.webp',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png'
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(SHELL_CACHE);
-    await cache.addAll(CORE_FILES);
+    const cache = await caches.open(APP_CACHE);
+    await cache.addAll(APP_ASSETS);
     await self.skipWaiting();
   })());
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil((async () => {
+    const keep = new Set([APP_CACHE, FONT_CACHE]);
     const names = await caches.keys();
-    await Promise.all(names.filter((name) => name.startsWith('masir-study-') && name !== SHELL_CACHE && name !== RUNTIME_CACHE).map((name) => caches.delete(name)));
+    await Promise.all(names.filter(name => name.startsWith('masir-motalehe-') && !keep.has(name))
+      .map(name => caches.delete(name)));
     await self.clients.claim();
   })());
 });
 
-async function networkFirstNavigation(request) {
-  const cache = await caches.open(SHELL_CACHE);
+async function networkFirst(request) {
+  const cache = await caches.open(APP_CACHE);
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
-      await cache.put(request, response.clone());
-      await cache.put(localUrl('./index.html'), response.clone());
-    }
+    if (response && response.ok) await cache.put(request, response.clone());
     return response;
   } catch (error) {
-    return (await cache.match(request, { ignoreSearch: true }))
-      || (await cache.match(localUrl('./')))
-      || (await cache.match(localUrl('./index.html')))
-      || new Response('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>مسیر مطالعه</title><body style="font-family:Tahoma;direction:rtl;padding:2rem;background:#0b102b;color:white"><h2>فعلاً آفلاینی</h2><p>برای بازشدن مسیر مطالعه، یک بار در حالت آنلاین برنامه رو باز کن تا فایل‌ها ذخیره بشن.</p></body></html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    return (await cache.match(request)) ||
+      (await cache.match(new URL('./index.html', self.registration.scope).href)) ||
+      Response.error();
   }
 }
 
-async function staleWhileRevalidate(request) {
-  const cache = await caches.open(RUNTIME_CACHE);
-  const cached = await cache.match(request);
-  const network = fetch(request).then((response) => {
-    if (response && (response.ok || response.type === 'opaque')) cache.put(request, response.clone()).catch(() => {});
-    return response;
-  }).catch(() => null);
-  return cached || await network || Response.error();
+async function cacheFirst(request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.ok) {
+    const cache = await caches.open(APP_CACHE);
+    await cache.put(request, response.clone());
+  }
+  return response;
 }
 
-async function cacheFontRequest(request) {
-  const cache = await caches.open(RUNTIME_CACHE);
+async function fontCacheFirst(request) {
+  const cache = await caches.open(FONT_CACHE);
   const cached = await cache.match(request);
   if (cached) return cached;
   try {
     const response = await fetch(request);
-    if (response && response.ok && response.type !== 'opaque') await cache.put(request, response.clone());
+    if (response && (response.ok || response.type === 'opaque')) {
+      await cache.put(request, response.clone());
+    }
     return response;
   } catch (error) {
     return cached || Response.error();
   }
 }
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
     if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-      event.respondWith(cacheFontRequest(request));
+      event.respondWith(fontCacheFirst(request));
     }
     return;
   }
+
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirstNavigation(request));
+    event.respondWith(networkFirst(request));
     return;
   }
-  event.respondWith(staleWhileRevalidate(request));
-});
 
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (['style', 'script', 'image', 'font'].includes(request.destination) ||
+      APP_ASSETS.some(asset => new URL(asset, self.registration.scope).href === request.url)) {
+    event.respondWith(cacheFirst(request));
+  }
 });
