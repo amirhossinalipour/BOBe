@@ -1,5 +1,5 @@
 /* مسیر مطالعه — static offline app shell. User records remain in browser storage. */
-const VERSION = '2026-12-03-14';
+const VERSION = '2026-12-06-01';
 const APP_CACHE = `masir-motalehe-app-${VERSION}`;
 const FONT_CACHE = 'masir-motalehe-fonts-v1';
 const APP_ASSETS = [
