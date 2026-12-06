@@ -159,13 +159,70 @@ function fa(n){return Number(n||0).toLocaleString('fa-IR');}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fmtDuration(ms,withSeconds=false){let sec=Math.max(0,Math.floor(ms/1000));const h=Math.floor(sec/3600);sec%=3600;const m=Math.floor(sec/60);sec%=60;return [h,m,sec].map(v=>String(v).padStart(2,'0')).join(':').replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);}
 function fmtHM(ms){let m=Math.round(Math.max(0,ms)/60000);let h=Math.floor(m/60);m%=60;return h?`${fa(h)} ساعت ${fa(m)} دقیقه`:`${fa(m)} دقیقه`;}
-function dateParts(ts=Date.now()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(new Date(ts));const o={};parts.forEach(p=>o[p.type]=p.value);return o;}
+function dateParts(ts=Date.now()){
+ const options={timeZone:'Asia/Tehran',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+ let parts;
+ try{parts=new Intl.DateTimeFormat('en-US',options).formatToParts(new Date(ts));}
+ catch(error){const fallback=new Date(Number(ts)+210*60000);return {year:String(fallback.getUTCFullYear()),month:String(fallback.getUTCMonth()+1).padStart(2,'0'),day:String(fallback.getUTCDate()).padStart(2,'0'),hour:String(fallback.getUTCHours()).padStart(2,'0'),minute:String(fallback.getUTCMinutes()).padStart(2,'0')};}
+ const o={};parts.forEach(p=>{if(p.type!=='literal')o[p.type]=p.value;});
+ for(const field of ['month','day','hour','minute'])o[field]=String(Number(o[field]||0)).padStart(2,'0');
+ // Defensive normalization for older Intl implementations that emit 24:xx at midnight.
+ if(o.hour==='24')o.hour='00';
+ return o;
+}
 function scheduleForKey(key){const weekday=new Date(key+'T12:00:00Z').getUTCDay();return state.weeklySchedule?.[String(weekday)]||{startHour:5,startMinute:0,endHour:5,endMinute:0};}
-function dateKey(ts=Date.now()){const p=dateParts(ts);let d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));const key=d.toISOString().slice(0,10),schedule=scheduleForKey(key),nowMinutes=(+p.hour*60)+(+p.minute),startMinutes=schedule.startHour*60+schedule.startMinute;if(nowMinutes<startMinutes)d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}
+function dateKey(ts=Date.now()){
+ const p=dateParts(ts),key=`${p.year}-${p.month}-${p.day}`,schedule=scheduleForKey(key);
+ const nowMinutes=(Number(p.hour)*60)+Number(p.minute),startMinutes=Number(schedule.startHour||0)*60+Number(schedule.startMinute||0);
+ return nowMinutes<startMinutes?addDays(key,-1):key;
+}
 function addDays(key,amount){const d=new Date(key+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+amount);return d.toISOString().slice(0,10)}
 function weekStart(key=dateKey()){const d=new Date(key+'T12:00:00Z');const off=(d.getUTCDay()+1)%7;return addDays(key,-off)}
-function faDate(key,style='medium'){const d=new Date(key+'T12:00:00Z');return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'UTC',dateStyle:style}).format(d)}
-function dayName(key){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'UTC',weekday:'long'}).format(new Date(key+'T12:00:00Z'))}
+
+// Persian (Jalali) conversion is implemented locally so calendars do not depend
+// on each desktop browser having the same ICU/Intl Persian-calendar data.
+const JALALI_MONTH_NAMES=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+function faPlain(value){return String(value).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)]);}
+const PERSIAN_WEEKDAY_NAMES=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+function jalaliDiv(a,b){return Math.floor(a/b)}
+function jalaliMod(a,b){return a-jalaliDiv(a,b)*b}
+function jalaliYearInfo(jy){
+ const breaks=[-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
+ const bl=breaks.length,gy=Number(jy)+621;let leapJ=-14,jp=breaks[0],jm=0,jump=0,leap=0,n=0;
+ if(jy<breaks[0]||jy>=breaks[bl-1])throw new RangeError('سال شمسی خارج از محدوده پشتیبانی است.');
+ for(let i=1;i<bl;i++){jm=breaks[i];jump=jm-jp;if(jy<jm)break;leapJ+=jalaliDiv(jump,33)*8+jalaliDiv(jalaliMod(jump,33),4);jp=jm;}
+ n=jy-jp;leapJ+=jalaliDiv(n,33)*8+jalaliDiv(jalaliMod(n,33)+3,4);
+ if(jalaliMod(jump,33)===4&&jump-n===4)leapJ++;
+ const leapG=jalaliDiv(gy,4)-jalaliDiv((jalaliDiv(gy,100)+1)*3,4)-150;
+ const march=20+leapJ-leapG;
+ if(jump-n<6)n=n-jump+jalaliDiv(jump+4,33)*33;
+ leap=jalaliMod(jalaliMod(n+1,33)-1,4);if(leap===-1)leap=4;
+ return {leap,march};
+}
+function jalaliToGregorianKey(jy,jm,jd){
+ jy=Number(jy);jm=Number(jm);jd=Number(jd);
+ if(!Number.isInteger(jy)||!Number.isInteger(jm)||!Number.isInteger(jd)||jm<1||jm>12)throw new RangeError('تاریخ شمسی معتبر نیست.');
+ const info=jalaliYearInfo(jy),maxDay=jm<=6?31:jm<=11?30:(info.leap===0?30:29);
+ if(jd<1||jd>maxDay)throw new RangeError('روز انتخاب‌شده در این ماه وجود ندارد.');
+ const start=Date.UTC(jy+621,2,info.march),offset=(jm<=6?(jm-1)*31:186+(jm-7)*30)+(jd-1),d=new Date(start+offset*86400000);
+ return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+}
+function gregorianToJalaliParts(key){
+ const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key||''));if(!match)throw new RangeError('تاریخ میلادی معتبر نیست.');
+ const gy=Number(match[1]),gm=Number(match[2]),gd=Number(match[3]),stamp=Date.UTC(gy,gm-1,gd);
+ const check=new Date(stamp);if(check.getUTCFullYear()!==gy||check.getUTCMonth()!==gm-1||check.getUTCDate()!==gd)throw new RangeError('تاریخ میلادی معتبر نیست.');
+ let jy=gy-621,start=Date.UTC(gy,2,jalaliYearInfo(jy).march);
+ if(stamp<start){jy--;start=Date.UTC(jy+621,2,jalaliYearInfo(jy).march);}
+ let diff=Math.floor((stamp-start)/86400000),month,day;
+ if(diff<=185){month=1+Math.floor(diff/31);day=diff%31+1;}
+ else{diff-=186;month=7+Math.floor(diff/30);day=diff%30+1;}
+ return {year:jy,month,day};
+}
+function faDate(key,style='medium'){
+ const p=gregorianToJalaliParts(key),date=`${fa(p.day)} ${JALALI_MONTH_NAMES[p.month-1]} ${faPlain(p.year)}`;
+ return style==='long'?`${dayName(key)}، ${date}`:date;
+}
+function dayName(key){return PERSIAN_WEEKDAY_NAMES[new Date(key+'T12:00:00Z').getUTCDay()]||''}
 function timeTehran(ts){return new Intl.DateTimeFormat('fa-IR',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ts))}
 function tehranTimeForStudyDay(dayKey,clock){
  const match=/^(\d{2}):(\d{2})$/.exec(clock||'');
@@ -324,27 +381,22 @@ function updateTimerFloater(){const root=document.getElementById('timer-floater'
 function toggleActiveTimer(){if(!state.timer)return;if(enforceTimerPartCap()){if(activeView==='timer')render();else updateTimerFloater();return;}if(state.timer.running){state.timer.elapsedMs=elapsedTimer();state.timer.running=false;state.timer.startedAt=null;saveState();releaseTimerScreenWakeLock();notify('کرنومتر متوقف شد؛ هر وقت آماده بودی ادامه بده.');}else{if(elapsedTimer()>=MAX_PART_STUDY_MS){notify('۳ ساعت این پارت پر شده؛ برای ادامه یه پارت تازه شروع کن.','error');return;}const dayKey=state.timer.context?.dayKey||dateKey(state.timer.context?.startAt||Date.now());if(remainingDailyStudyMs(dayKey)<=0){notify('سقف ۱۳ ساعت امروز پر شده؛ زمان بیشتری برای امروز ثبت نمی‌شه.','error');return;}state.timer.running=true;state.timer.startedAt=Date.now();saveState();requestTimerScreenWakeLock();notify('کرنومتر دوباره راه افتاد.');}if(activeView==='timer')render();else updateTimerFloater();}
 function finishActiveTimer(){if(!state.timer)return;enforceTimerPartCap();const total=elapsedTimer();const context={...state.timer.context};state.timer=null;saveState();releaseTimerScreenWakeLock();updateTimerFloater();openFinish(total,context);} 
 function renderChallenge(){const early=hasEarlyStudy(dateKey()),done=hasStudy(dateKey());return `<div class="report-banner" style="margin-bottom:13px"><div><h2>بیدارباش 🌄</h2><p>از ساعت ۵ تا ۹ صبح یک پارت مطالعه ثبت کن و مسیرت رو روشن نگه دار.</p></div><div class="brand-mark">☀️</div></div><div class="streak-cards"><div class="streak-card"><strong>${fa(streakCount(true))}</strong><span>روز سحرخیزی متوالی</span></div><div class="streak-card"><strong>${early?'✓':'—'}</strong><span>وضعیت امروز · ${early?'ثبت شد':'هنوز ثبت نشده'}</span></div><div class="streak-card"><strong>${fa(streakCount())}</strong><span>روز پیوستگی مطالعه</span></div></div><div class="challenge-hero"><div class="challenge-topline"><span class="challenge-pill">🌅 مسیر سحرخیزی</span><span class="challenge-pill">۵:۰۰ تا ۹:۰۰ · تهران</span></div><div class="challenge-today">${early?'آفرین! 🌱':'امروز'}</div><div class="challenge-bottom"><div class="mini">${done?'مطالعهٔ امروز ثبت شده':'هنوز قدم امروز برداشته نشده'}</div><button class="btn btn-primary btn-sm" data-action="start-new">${done?'ثبت پارت دیگر':'شروع مطالعه'}</button></div></div><div class="panel" style="margin-top:13px"><div class="section-head" style="margin-top:0"><h3>قانون چالش</h3><span class="muted tiny">۵ تا ۹ صبح</span></div><p class="small muted" style="margin:0">اگر شروع یکی از پارت‌های مطالعه‌ات بین ساعت ۵:۰۰ تا قبل از ۹:۰۰ صبح به وقت تهران باشد، آن روز در چالش سحرخیزی ثبت می‌شود. روز مطالعاتی مطابق ساعت شروع برنامه هفتگی است.</p></div>`;}
-function renderStreak(){const today=dateKey();const keys=Array.from({length:35},(_,i)=>addDays(today,-34+i));const first=new Date(keys[0]+'T12:00:00Z');const cells=keys.map(k=>`<button type="button" class="day-cell ${hasStudy(k)?'done':''} ${hasEarlyStudy(k)?'early':''} ${k===today?'today':''}" data-action="streak-day" data-day-key="${k}" title="${faDate(k)} · ${hasStudy(k)?'مطالعه ثبت شده':'بدون ثبت'}" aria-label="${dayName(k)} ${faDate(k)}؛ مشاهده یا ثبت مطالعه">${fa(+k.slice(8))}</button>`).join('');return `<div class="report-banner" style="margin-bottom:13px"><div><h2>باشگاه پیوستگی 🌿</h2><p>با هر روز مطالعه، یک خانه از مسیرت روشن می‌شود.</p></div><div class="brand-mark">🏅</div></div><div class="streak-cards"><div class="streak-card"><strong>${fa(streakCount())}</strong><span>پیوستگی فعلی</span></div><div class="streak-card"><strong>${fa(getStudyDays().length)}</strong><span>روزهای مطالعه‌شده</span></div><div class="streak-card"><strong>${fa(streakCount(true))}</strong><span>سحرخیزی متوالی</span></div></div><section class="panel"><div class="section-head" style="margin-top:0"><h3>مسیر ۳۵ روز اخیر</h3><small>${faDate(keys[0])} تا ${faDate(today)}</small></div><p class="muted tiny" style="margin:0 0 10px">برای مشاهدهٔ پارت‌های ثبت‌شده یا افزودن مطالعه به روزهای گذشته، روی همان روز بزن.</p><div class="month-grid">${cells}</div><div class="day-legend"><span><i class="legend-dot"></i> مطالعه ثبت شده</span><span><i class="legend-dot red"></i> بدون ثبت</span><span><i class="legend-dot gold"></i> شروع مطالعه بین ۵ تا ۹</span></div></section><section class="panel"><div class="section-head" style="margin-top:0"><h3>سه قدم امروز</h3></div><div class="grid grid-3"><div class="stat"><span class="label">مطالعه</span><strong>${hasStudy(today)?'✓':'—'}</strong><em>${hasStudy(today)?'انجام شد':'در انتظار'}</em></div><div class="stat"><span class="label">سحرخیزی</span><strong>${hasEarlyStudy(today)?'✓':'—'}</strong><em>${hasEarlyStudy(today)?'انجام شد':'۵ تا ۹ صبح'}</em></div><div class="stat"><span class="label">هدف روزانه</span><strong>${fa(Math.round(todayTotal()/(state.goalHours*3600000)*100))}٪</strong><em>از ${fa(state.goalHours)} ساعت</em></div></div></section>`;}
+function renderStreak(){const today=dateKey();const keys=Array.from({length:35},(_,i)=>addDays(today,-34+i));const first=new Date(keys[0]+'T12:00:00Z');const cells=keys.map(k=>`<button type="button" class="day-cell ${hasStudy(k)?'done':''} ${hasEarlyStudy(k)?'early':''} ${k===today?'today':''}" data-action="streak-day" data-day-key="${k}" title="${faDate(k)} · ${hasStudy(k)?'مطالعه ثبت شده':'بدون ثبت'}" aria-label="${dayName(k)} ${faDate(k)}؛ مشاهده یا ثبت مطالعه">${fa(gregorianToJalaliParts(k).day)}</button>`).join('');return `<div class="report-banner" style="margin-bottom:13px"><div><h2>باشگاه پیوستگی 🌿</h2><p>با هر روز مطالعه، یک خانه از مسیرت روشن می‌شود.</p></div><div class="brand-mark">🏅</div></div><div class="streak-cards"><div class="streak-card"><strong>${fa(streakCount())}</strong><span>پیوستگی فعلی</span></div><div class="streak-card"><strong>${fa(getStudyDays().length)}</strong><span>روزهای مطالعه‌شده</span></div><div class="streak-card"><strong>${fa(streakCount(true))}</strong><span>سحرخیزی متوالی</span></div></div><section class="panel"><div class="section-head" style="margin-top:0"><h3>مسیر ۳۵ روز اخیر</h3><small>${faDate(keys[0])} تا ${faDate(today)}</small></div><p class="muted tiny" style="margin:0 0 10px">برای مشاهدهٔ پارت‌های ثبت‌شده یا افزودن مطالعه به روزهای گذشته، روی همان روز بزن.</p><div class="month-grid">${cells}</div><div class="day-legend"><span><i class="legend-dot"></i> مطالعه ثبت شده</span><span><i class="legend-dot red"></i> بدون ثبت</span><span><i class="legend-dot gold"></i> شروع مطالعه بین ۵ تا ۹</span></div></section><section class="panel"><div class="section-head" style="margin-top:0"><h3>سه قدم امروز</h3></div><div class="grid grid-3"><div class="stat"><span class="label">مطالعه</span><strong>${hasStudy(today)?'✓':'—'}</strong><em>${hasStudy(today)?'انجام شد':'در انتظار'}</em></div><div class="stat"><span class="label">سحرخیزی</span><strong>${hasEarlyStudy(today)?'✓':'—'}</strong><em>${hasEarlyStudy(today)?'انجام شد':'۵ تا ۹ صبح'}</em></div><div class="stat"><span class="label">هدف روزانه</span><strong>${fa(Math.round(todayTotal()/(state.goalHours*3600000)*100))}٪</strong><em>از ${fa(state.goalHours)} ساعت</em></div></div></section>`;}
 function openStreakDayModal(key){
  const sessions=studyDaySessions(key).slice().sort((a,b)=>a.startAt-b.startAt);
  const items=sessions.length?sessions.map(sessionRow).join(''):`<div class="muted small" style="padding:12px 0">برای این روز هنوز پارت مطالعه‌ای ثبت نشده است.</div>`;
  openModal(`<div class="modal-head"><div><h3>${dayName(key)} · ${faDate(key)}</h3><div class="muted tiny">${fa(sessions.length)} پارت ثبت‌شده</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="session-list">${items}</div><div class="modal-actions"><button class="btn btn-primary" data-action="streak-day-add" data-day-key="${key}">＋ ثبت مطالعه برای این روز</button><button class="btn btn-soft" data-action="close-modal">بستن</button></div>`);
 }
-function persianMonthToken(key){
- const parts=new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:'UTC',year:'numeric',month:'numeric'}).formatToParts(new Date(key+'T12:00:00Z'));
- const year=parts.find(x=>x.type==='year')?.value||'0';
- const month=parts.find(x=>x.type==='month')?.value||'0';
- return `${year}-${String(month).padStart(2,'0')}`;
-}
-function persianMonthLabel(key){return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'UTC',year:'numeric',month:'long'}).format(new Date(key+'T12:00:00Z'));}
-function persianCalendarParts(key){const parts=new Intl.DateTimeFormat('en-US-u-ca-persian',{timeZone:'UTC',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date(key+'T12:00:00Z'));const value={};parts.forEach(p=>{if(p.type==='year'||p.type==='month'||p.type==='day')value[p.type]=Number(p.value);});return value;}
-function persianMonthStartKey(jy,jm){const anchor=new Date(Date.UTC(Number(jy)+621,2,1));let key=anchor.toISOString().slice(0,10);for(let i=0;i<380;i++){const parts=persianCalendarParts(key);if(parts.year===Number(jy)&&parts.month===Number(jm)&&parts.day===1)return key;key=addDays(key,1);}throw new Error('Persian month start not found');}
+function persianMonthToken(key){const p=gregorianToJalaliParts(key);return `${p.year}-${String(p.month).padStart(2,'0')}`;}
+function persianMonthLabel(key){const p=gregorianToJalaliParts(key);return `${JALALI_MONTH_NAMES[p.month-1]} ${faPlain(p.year)}`;}
+function persianCalendarParts(key){return gregorianToJalaliParts(key);}
+function persianMonthStartKey(jy,jm){return jalaliToGregorianKey(jy,jm,1);}
 function shiftPersianMonth(year,month,amount){let y=Number(year),m=Number(month)+Number(amount);while(m<1){m+=12;y--;}while(m>12){m-=12;y++;}return {year:y,month:m};}
 function openPersianCalendar(target,selectedKey){const safe= /^\d{4}-\d{2}-\d{2}$/.test(String(selectedKey||''))?selectedKey:tehranCalendarKey();const parts=persianCalendarParts(safe);persianCalendarDraft={target,selectedKey:safe,year:parts.year,month:parts.month};openModal(renderPersianCalendarModal());}
-function renderPersianCalendarModal(){const d=persianCalendarDraft;if(!d)return '';const first=persianMonthStartKey(d.year,d.month),offset=(new Date(first+'T12:00:00Z').getUTCDay()+1)%7,gridStart=addDays(first,-offset),today=tehranCalendarKey(),weekdays=['ش','ی','د','س','چ','پ','ج'];const cells=Array.from({length:42},(_,i)=>{const key=addDays(gridStart,i),parts=persianCalendarParts(key),outside=parts.year!==d.year||parts.month!==d.month,selected=key===d.selectedKey,isToday=key===today,transferBlock=d.target==='planned-transfer'?(state.plannedBlocks||[]).find(x=>String(x.id)===String(d.blockId)):null,disabled=d.target==='planned-transfer'&&!isPlannedTransferDateAllowed(transferBlock,key);return `<button type="button" class="persian-calendar-day ${outside?'is-outside':''} ${selected?'is-selected':''} ${isToday?'is-today':''} ${disabled?'is-disabled':''}" ${disabled?'disabled':''} data-action="calendar-pick-day" data-date="${key}" aria-label="${faDate(key,'long')}" aria-pressed="${selected?'true':'false'}">${fa(parts.day)}</button>`;}).join('');const title=d.target==='planned-week'?'انتخاب هفته با تقویم شمسی':d.target==='planned-transfer'?'انتخاب تاریخ مقصد پارت':'انتخاب تاریخ رویداد',hint=d.target==='planned-transfer'?'یک روز در همین هفته یا هفته‌های بعد انتخاب کن.': 'تاریخ‌ها بر اساس تقویم هجری شمسی نمایش داده می‌شوند.';return `<div class="modal-head"><div><h3>${title}</h3><div class="muted tiny">${hint}</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="persian-calendar"><div class="persian-calendar-head"><button type="button" class="persian-calendar-nav" data-action="calendar-prev-month" aria-label="ماه قبل">‹</button><strong>${new Intl.DateTimeFormat('fa-IR-u-ca-persian',{timeZone:'UTC',year:'numeric',month:'long'}).format(new Date(first+'T12:00:00Z'))}</strong><button type="button" class="persian-calendar-nav" data-action="calendar-next-month" aria-label="ماه بعد">›</button></div><div class="persian-calendar-grid">${weekdays.map(x=>`<div class="persian-calendar-weekday">${x}</div>`).join('')}${cells}</div><div class="persian-calendar-footer"><span class="tiny">انتخاب‌شده: ${faDate(d.selectedKey,'long')}</span>${d.target==='planned-transfer'?'': '<button type="button" class="btn btn-soft btn-sm" data-action="calendar-today">امروز</button>'}</div></div>`;}
+function renderPersianCalendarModal(){const d=persianCalendarDraft;if(!d)return '';const first=persianMonthStartKey(d.year,d.month),offset=(new Date(first+'T12:00:00Z').getUTCDay()+1)%7,gridStart=addDays(first,-offset),today=tehranCalendarKey(),weekdays=['ش','ی','د','س','چ','پ','ج'];const cells=Array.from({length:42},(_,i)=>{const key=addDays(gridStart,i),parts=persianCalendarParts(key),outside=parts.year!==d.year||parts.month!==d.month,selected=key===d.selectedKey,isToday=key===today,transferBlock=d.target==='planned-transfer'?(state.plannedBlocks||[]).find(x=>String(x.id)===String(d.blockId)):null,disabled=d.target==='planned-transfer'&&!isPlannedTransferDateAllowed(transferBlock,key);return `<button type="button" class="persian-calendar-day ${outside?'is-outside':''} ${selected?'is-selected':''} ${isToday?'is-today':''} ${disabled?'is-disabled':''}" ${disabled?'disabled':''} data-action="calendar-pick-day" data-date="${key}" aria-label="${faDate(key,'long')}" aria-pressed="${selected?'true':'false'}">${fa(parts.day)}</button>`;}).join('');const title=d.target==='planned-week'?'انتخاب هفته با تقویم شمسی':d.target==='planned-transfer'?'انتخاب تاریخ مقصد پارت':'انتخاب تاریخ رویداد',hint=d.target==='planned-transfer'?'یک روز در همین هفته یا هفته‌های بعد انتخاب کن.': 'تاریخ‌ها بر اساس تقویم هجری شمسی نمایش داده می‌شوند.';return `<div class="modal-head"><div><h3>${title}</h3><div class="muted tiny">${hint}</div></div><button class="close-btn" data-action="close-modal">×</button></div><div class="persian-calendar"><div class="persian-calendar-head"><button type="button" class="persian-calendar-nav" data-action="calendar-prev-month" aria-label="ماه قبل">‹</button><strong>${persianMonthLabel(first)}</strong><button type="button" class="persian-calendar-nav" data-action="calendar-next-month" aria-label="ماه بعد">›</button></div><div class="persian-calendar-grid">${weekdays.map(x=>`<div class="persian-calendar-weekday">${x}</div>`).join('')}${cells}</div><div class="persian-calendar-footer"><span class="tiny">انتخاب‌شده: ${faDate(d.selectedKey,'long')}</span>${d.target==='planned-transfer'?'': '<button type="button" class="btn btn-soft btn-sm" data-action="calendar-today">امروز</button>'}</div></div>`;}
 function commitPersianCalendarDate(key){if(!persianCalendarDraft)return;const draft={...persianCalendarDraft};persianCalendarDraft=null;if(draft.target==='planned-week'){selectPlannedWeek(key);closeModal();return;}if(draft.target==='planned-transfer'){closeModal();transferPlannedBlockToDate(draft.blockId,key);return;}if(draft.target==='event-date'){const hidden=document.getElementById('event-date');const display=document.getElementById('event-date-display');if(hidden)hidden.value=key;if(display){display.textContent='🗓️ '+faDate(key,'long');display.dataset.date=key;}closeModal();return;}closeModal();}
 function shiftedPersianMonthKey(offset){
- let key=dateKey(),token=persianMonthToken(key),direction=offset>=0?-1:1;
+ let key=tehranCalendarKey(),token=persianMonthToken(key),direction=offset>=0?-1:1;
  for(let n=0;n<Math.min(240,Math.abs(offset));n++){
   let cursor=key,guard=0;
   do{cursor=addDays(cursor,direction);guard++;}while(persianMonthToken(cursor)===token&&guard<40);
@@ -618,7 +670,20 @@ document.addEventListener('toggle',event=>{
 document.getElementById('floating-add').addEventListener('click',()=>beginSetup(defaultStudySubject(),true));
 // Resume timer after reload; elapsed time is based on a timestamp.
 if(state.timer&&state.timer.running&&state.timer.startedAt){state.timer.running=true;}
-registerPwaServiceWorker();applyTheme();render();if(state.timer?.running)requestTimerScreenWakeLock({silent:true});let lastPlannedClosureKey=`${selectedPlannedWeek()}|${plannedWeekIsClosed()}`;tickTimer=setInterval(()=>{if(state.timer?.running){enforceTimerPartCap();if(activeView==='timer')updateTimerDisplay();}const closureKey=`${selectedPlannedWeek()}|${plannedWeekIsClosed()}`;if(closureKey!==lastPlannedClosureKey){lastPlannedClosureKey=closureKey;if(activeView==='planned')render();}updateTimerFloater();},500);
+function currentDateSnapshot(){const calendarDay=tehranCalendarKey(),studyDay=dateKey();return `${calendarDay}|${studyDay}|${weekStart(studyDay)}`;}
+let lastDateSnapshot='';
+let lastDateCheckAt=0;
+function refreshDateDependentViews(){
+ const next=currentDateSnapshot();if(next===lastDateSnapshot)return false;lastDateSnapshot=next;
+ if(['dashboard','challenge','streak','report'].includes(activeView))render();
+ else updateHero();
+ return true;
+}
+function onAppResume(){lastDateCheckAt=0;refreshDateDependentViews();}
+window.addEventListener('focus',onAppResume);
+window.addEventListener('pageshow',onAppResume);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)onAppResume();});
+lastDateSnapshot=currentDateSnapshot();lastDateCheckAt=Date.now();registerPwaServiceWorker();applyTheme();render();if(state.timer?.running)requestTimerScreenWakeLock({silent:true});let lastPlannedClosureKey=`${selectedPlannedWeek()}|${plannedWeekIsClosed()}`;tickTimer=setInterval(()=>{const now=Date.now();if(now-lastDateCheckAt>=10000){lastDateCheckAt=now;refreshDateDependentViews();}if(state.timer?.running){enforceTimerPartCap();if(activeView==='timer')updateTimerDisplay();}const closureKey=`${selectedPlannedWeek()}|${plannedWeekIsClosed()}`;if(closureKey!==lastPlannedClosureKey){lastPlannedClosureKey=closureKey;if(activeView==='planned')render();}updateTimerFloater();},500);
 })();
 
 /* ---- Existing touch-focus helper ---- */
