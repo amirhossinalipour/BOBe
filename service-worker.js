@@ -1,13 +1,13 @@
 /* مسیر مطالعه — static offline app shell. User records remain in browser storage. */
-const VERSION = '2026-12-06-02';
+const VERSION = '2026-12-09-02';
 const APP_CACHE = `masir-motalehe-app-${VERSION}`;
 const FONT_CACHE = 'masir-motalehe-fonts-v1';
 const APP_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/css/app.css?v=2026-12-06-02',
-  './assets/js/app.js?v=2026-12-06-02',
+  './assets/css/app.css?v=2026-12-09-02',
+  './assets/js/app.js?v=2026-12-09-02',
   './assets/images/study-vignette.webp',
   './icons/icon-192.png',
   './icons/icon-512.png',
