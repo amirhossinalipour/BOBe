@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#101633" />
+<meta name="theme-color" content="#09003b" />
 <meta name="description" content="مسیر مطالعه؛ ثبت زمان مطالعه، برنامه‌ریزی هفتگی و گزارش پیشرفت." />
 <meta name="application-name" content="مسیر مطالعه" />
 <meta name="color-scheme" content="dark light" />
@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="مسیر مطالعه" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="preload" as="image" href="./assets/images/masir-splash.webp" media="(max-width: 899px)" fetchpriority="high" />
+<link rel="preload" as="image" href="./assets/images/masir-splash-wide.webp" media="(min-width: 900px)" fetchpriority="high" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
@@ -18,8 +20,54 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./assets/css/app.css?v=2026-12-09-02" />
+<link rel="stylesheet" href="./assets/css/app.css?v=2026-12-20-42" />
 <title>مسیر مطالعه | دفتر ثبت مطالعه</title>
+<style id="masir-splash-critical">
+/* Full-screen branded startup splash */
+body.masir-loading-active{overflow:hidden!important;background:#070037!important}
+#masir-loading-screen{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#2500a4 0%,#10005a 42%,#05002e 100%);opacity:1;visibility:visible;pointer-events:auto;isolation:isolate;}
+#masir-loading-screen .masir-splash-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;user-select:none;-webkit-user-drag:none;pointer-events:none;}
+#masir-loading-screen .masir-splash-halo{position:absolute;left:50%;top:40.5%;width:clamp(220px,70vw,460px);aspect-ratio:1;border:1px solid rgba(191,126,255,.34);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 18px rgba(145,64,255,.20),inset 0 0 18px rgba(145,64,255,.12);animation:masirHaloTurn 8s linear infinite;pointer-events:none;}
+#masir-loading-screen .masir-splash-halo::before{content:"";position:absolute;inset:5px;border:1px solid rgba(255,209,111,.18);border-radius:50%;}
+#masir-loading-screen .masir-splash-halo::after{content:"✦";position:absolute;top:7%;left:10%;font-size:clamp(12px,3vw,19px);color:#ffd86c;text-shadow:0 0 12px #fa9bff,0 0 22px #8f39ff;animation:masirStarPulse 1.8s ease-in-out infinite alternate;}
+#masir-loading-screen .masir-loading-panel{position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(82vw,360px);padding:13px 18px 14px;border:1px solid rgba(199,156,255,.35);border-radius:18px;background:rgba(8,3,47,.70);box-shadow:0 12px 40px rgba(4,0,38,.36),inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff;text-align:center;direction:rtl;}
+#masir-loading-screen .masir-loading-title{display:flex;align-items:center;justify-content:center;gap:8px;font-family:Vazirmatn,Tahoma,sans-serif;font-size:clamp(12px,3.2vw,14px);font-weight:700;letter-spacing:0;white-space:nowrap;}
+#masir-loading-screen .masir-loading-dots{display:inline-flex;align-items:center;gap:4px;height:15px;}
+#masir-loading-screen .masir-loading-dots i{width:5px;height:5px;border-radius:50%;background:#ffc84f;box-shadow:0 0 8px rgba(255,190,75,.8);animation:masirDotHop .9s ease-in-out infinite;}
+#masir-loading-screen .masir-loading-dots i:nth-child(2){animation-delay:.15s;background:#c78aff}
+#masir-loading-screen .masir-loading-dots i:nth-child(3){animation-delay:.30s;background:#fff0a5}
+#masir-loading-screen .masir-loading-track{height:3px;margin-top:11px;overflow:hidden;border-radius:999px;background:rgba(255,255,255,.16);}
+#masir-loading-screen .masir-loading-track::after{content:"";display:block;width:34%;height:100%;border-radius:inherit;background:linear-gradient(90deg,transparent,#ffd95c 35%,#e0a1ff 70%,transparent);box-shadow:0 0 12px rgba(211,132,255,.9);animation:masirProgressSweep 1.55s cubic-bezier(.45,.05,.55,.95) infinite;}
+#masir-loading-screen.is-leaving{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .62s ease,visibility .62s ease;}
+@keyframes masirHaloTurn{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes masirStarPulse{from{opacity:.55;transform:scale(.82) rotate(0)}to{opacity:1;transform:scale(1.16) rotate(25deg)}}
+@keyframes masirDotHop{0%,60%,100%{transform:translateY(0);opacity:.55}30%{transform:translateY(-5px);opacity:1}}
+@keyframes masirProgressSweep{0%{transform:translateX(-120%)}100%{transform:translateX(340%)}}
+@media (min-width:760px) and (orientation:landscape){#masir-loading-screen .masir-splash-art{object-fit:contain}#masir-loading-screen .masir-splash-halo{width:min(42vh,460px);top:40.5%}#masir-loading-screen .masir-loading-panel{bottom:22px}}
+@media (max-width:360px){#masir-loading-screen .masir-loading-panel{width:86vw;padding:11px 14px 12px;bottom:max(16px,env(safe-area-inset-bottom))}#masir-loading-screen .masir-loading-track{margin-top:9px}}
+@media (prefers-reduced-motion:reduce){#masir-loading-screen .masir-splash-halo,#masir-loading-screen .masir-splash-halo::after,#masir-loading-screen .masir-loading-dots i,#masir-loading-screen .masir-loading-track::after{animation:none!important}#masir-loading-screen .masir-loading-track::after{width:65%;transform:none}}
+
+/* Responsive splash artwork: portrait on phones, 16:9 horizontal on desktop. */
+#masir-loading-screen .masir-splash-picture{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:hidden;pointer-events:none;}
+@media (min-width:900px){
+  #masir-loading-screen .masir-splash-art{
+    inset:auto;left:50%;top:50%;right:auto;bottom:auto;
+    width:min(100vw,177.777vh);height:min(100vh,56.25vw);
+    max-width:100vw;max-height:100vh;
+    transform:translate(-50%,-50%);
+    object-fit:contain;object-position:center center;
+  }
+  #masir-loading-screen .masir-splash-halo{top:33.5%;width:min(46vh,500px);}
+  #masir-loading-screen .masir-loading-panel{bottom:max(22px,env(safe-area-inset-bottom));width:min(38vw,460px);padding:14px 22px 15px;}
+  #masir-loading-screen .masir-loading-title{font-size:14px;}
+}
+@supports (height:100svh){
+ @media (min-width:900px){
+  #masir-loading-screen .masir-splash-art{width:min(100vw,177.777svh);height:min(100svh,56.25vw);max-height:100svh;}
+ }
+}
+
+</style>
 
 
 
@@ -34,7 +82,41 @@
 
 
 </head>
-<body data-theme="dark">
+<body data-theme="dark" class="masir-loading-active">
+<div id="masir-loading-screen" role="status" aria-live="polite" aria-label="در حال بارگذاری مسیر مطالعه">
+  <picture class="masir-splash-picture">
+    <source media="(min-width: 900px)" srcset="./assets/images/masir-splash-wide.webp" />
+    <img class="masir-splash-art" src="./assets/images/masir-splash.webp" alt="" decoding="async" fetchpriority="high" />
+  </picture>
+  <span class="masir-splash-halo" aria-hidden="true"></span>
+  <div class="masir-loading-panel" aria-hidden="true">
+    <div class="masir-loading-title"><span>در حال آماده‌سازی مسیر مطالعه</span><span class="masir-loading-dots"><i></i><i></i><i></i></span></div>
+    <div class="masir-loading-track"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const layer=document.getElementById('masir-loading-screen');
+  if(!layer)return;
+  const started=performance.now();
+  let requested=false,removed=false;
+  function ready(){
+    if(requested||removed)return;
+    requested=true;
+    const wait=Math.max(0,1150-(performance.now()-started));
+    window.setTimeout(()=>{
+      if(removed)return;
+      layer.classList.add('is-leaving');
+      document.body.classList.remove('masir-loading-active');
+      window.setTimeout(()=>{if(layer.isConnected)layer.remove();removed=true;},680);
+    },wait);
+  }
+  window.MasirSplash={ready};
+  window.addEventListener('load',()=>window.setTimeout(()=>{if(!requested)ready();},4200),{once:true});
+  window.setTimeout(()=>{if(!requested)ready();},12000);
+})();
+</script>
+
 <div class="app-shell" id="app">
   <header class="hero">
     <img class="study-vignette-header" src="./assets/images/study-vignette.webp" alt="" aria-hidden="true" loading="eager">
@@ -49,7 +131,7 @@
 </div>
 <button class="floating-add" id="floating-add" aria-label="افزودن مطالعه">+</button>
 <nav class="bottom-nav" id="bottom-nav" aria-label="ناوبری اصلی">
-  <button class="nav-btn" data-view="streak"><span class="ico">📝</span><span>باشگاه پیوستگی</span></button>
+  <button class="nav-btn" data-view="streak"><span class="ico">📝</span><span>پیوستگی</span></button>
   <button class="nav-btn" data-view="challenge"><span class="ico">☀️</span><span>بیدارباش</span></button>
   <button class="nav-btn" data-view="dashboard"><span class="ico">🏠</span><span>خانه</span></button>
   <button class="nav-btn" data-view="report"><span class="ico">📊</span><span>گزارش ها</span></button>
@@ -61,6 +143,6 @@
 
 
 
-<script src="./assets/js/app.js?v=2026-12-09-02"></script>
+<script src="./assets/js/app.js?v=2026-12-20-42"></script>
 </body>
 </html>

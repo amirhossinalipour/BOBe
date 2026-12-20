@@ -1,14 +1,31 @@
 /* مسیر مطالعه — static offline app shell. User records remain in browser storage. */
-const VERSION = '2026-12-09-02';
+const VERSION = '2026-12-20-42';
 const APP_CACHE = `masir-motalehe-app-${VERSION}`;
 const FONT_CACHE = 'masir-motalehe-fonts-v1';
 const APP_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './assets/css/app.css?v=2026-12-09-02',
-  './assets/js/app.js?v=2026-12-09-02',
+  './assets/css/app.css?v=2026-12-20-42',
+  './assets/js/app.js?v=2026-12-20-42',
   './assets/images/study-vignette.webp',
+  './assets/images/ibn-sina-user.webp',
+  './assets/images/farhang-user.webp',
+  './assets/images/rezvani-user.webp',
+  './assets/images/jalal-user.webp',
+  './assets/images/mullasadra-user.webp',
+  './assets/images/philosophy-logic-user-logo.png',
+  './assets/images/arabic-keffiyeh-agal-original.png',
+  './assets/images/tabatabaei-user.webp',
+  './assets/images/tahereh-user.webp',
+  './assets/images/shamloo-user.webp',
+  './assets/images/ferdowsi-nader-lanjani.webp',
+  './assets/images/khayyam-nader-lanjani.webp',
+  './assets/images/gharib-kharazmi-university.webp',
+  './assets/images/barzegar-user.webp',
+  './assets/data/scholar-sources.json',
+  './assets/images/masir-splash.webp',
+  './assets/images/masir-splash-wide.webp',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
